@@ -36,14 +36,21 @@ ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.IgnoreGuiInset = true -- [THÊM MỚI] Dòng này giúp GUI tràn xuống tận đáy màn hình vật lý
 
 -- ====================================================
--- A. HOME BAR (NÚT BẬT MENU DƯỚI ĐÁY)
+-- A. HOME BAR (NÚT BẬT MENU - ĐÃ CHỈNH LÊN TRÊN & LỆCH TRÁI)
 -- ====================================================
 local HomeBarWrapper = Instance.new("TextButton")
 HomeBarWrapper.Name = "HomeBarTrigger"
 HomeBarWrapper.Parent = ScreenGui
-HomeBarWrapper.Size = UDim2.new(0, 200, 0, 50) -- Tăng chiều cao vùng bấm lên 50 để dễ bấm hơn ở mép
-HomeBarWrapper.AnchorPoint = Vector2.new(0.5, 1)
-HomeBarWrapper.Position = UDim2.new(0.5, 0, 1, 5) -- Đẩy xuống thêm 5px để sát mép tuyệt đối
+HomeBarWrapper.Size = UDim2.new(0, 200, 0, 50) 
+
+-- [CHỈNH SỬA] AnchorPoint: (0.5, 0) để neo vào cạnh trên của nút
+HomeBarWrapper.AnchorPoint = Vector2.new(0.5, 0)
+
+-- [CHỈNH SỬA] Position:
+-- 0.3: Vị trí ngang (0 là trái, 0.5 là giữa, 1 là phải). 0.3 là lệch trái một chút.
+-- 0, 0: Sát mép trên cùng màn hình.
+HomeBarWrapper.Position = UDim2.new(0.3, 0, 0, 0) 
+
 HomeBarWrapper.BackgroundTransparency = 1
 HomeBarWrapper.Text = ""
 
@@ -51,8 +58,12 @@ HomeBarWrapper.Text = ""
 local HomeBarVisual = Instance.new("Frame")
 HomeBarVisual.Parent = HomeBarWrapper
 HomeBarVisual.Size = UDim2.new(0, 140, 0, 5) 
-HomeBarVisual.AnchorPoint = Vector2.new(0.5, 1) -- Đổi neo xuống đáy
-HomeBarVisual.Position = UDim2.new(0.5, 0, 1, -15) -- Cách đáy màn hình 15px (Vị trí đẹp cho iPhone/Mobile)
+
+-- [CHỈNH SỬA] Đổi neo để thanh trắng nằm ở phía trên vùng bấm
+HomeBarVisual.AnchorPoint = Vector2.new(0.5, 0) 
+-- [CHỈNH SỬA] Cách mép trên màn hình 10px cho đẹp
+HomeBarVisual.Position = UDim2.new(0.5, 0, 0, 10) 
+
 HomeBarVisual.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 HomeBarVisual.BackgroundTransparency = 0.5
 Instance.new("UICorner", HomeBarVisual).CornerRadius = UDim.new(1, 0)
