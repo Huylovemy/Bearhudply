@@ -33,6 +33,7 @@ ScreenGui.Name = "BearHub_V10"
 ScreenGui.Parent = PlayerGui
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.IgnoreGuiInset = true -- [THÊM MỚI] Dòng này giúp GUI tràn xuống tận đáy màn hình vật lý
 
 -- ====================================================
 -- A. HOME BAR (NÚT BẬT MENU DƯỚI ĐÁY)
@@ -40,18 +41,18 @@ ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 local HomeBarWrapper = Instance.new("TextButton")
 HomeBarWrapper.Name = "HomeBarTrigger"
 HomeBarWrapper.Parent = ScreenGui
-HomeBarWrapper.Size = UDim2.new(0, 200, 0, 40) -- Vùng bấm rộng
+HomeBarWrapper.Size = UDim2.new(0, 200, 0, 50) -- Tăng chiều cao vùng bấm lên 50 để dễ bấm hơn ở mép
 HomeBarWrapper.AnchorPoint = Vector2.new(0.5, 1)
-HomeBarWrapper.Position = UDim2.new(0.5, 0, 1, 0) -- Sát đáy hoàn toàn
+HomeBarWrapper.Position = UDim2.new(0.5, 0, 1, 5) -- Đẩy xuống thêm 5px để sát mép tuyệt đối
 HomeBarWrapper.BackgroundTransparency = 1
 HomeBarWrapper.Text = ""
 
--- Thanh hiển thị
+-- Thanh hiển thị (Cục màu trắng)
 local HomeBarVisual = Instance.new("Frame")
 HomeBarVisual.Parent = HomeBarWrapper
 HomeBarVisual.Size = UDim2.new(0, 140, 0, 5) 
-HomeBarVisual.AnchorPoint = Vector2.new(0.5, 0.5)
-HomeBarVisual.Position = UDim2.new(0.5, 0, 0.5, -10) -- Nhích lên chút
+HomeBarVisual.AnchorPoint = Vector2.new(0.5, 1) -- Đổi neo xuống đáy
+HomeBarVisual.Position = UDim2.new(0.5, 0, 1, -15) -- Cách đáy màn hình 15px (Vị trí đẹp cho iPhone/Mobile)
 HomeBarVisual.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 HomeBarVisual.BackgroundTransparency = 0.5
 Instance.new("UICorner", HomeBarVisual).CornerRadius = UDim.new(1, 0)
