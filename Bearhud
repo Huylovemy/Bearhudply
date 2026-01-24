@@ -1,119 +1,146 @@
+--[[ 
+    BEAR HUB V10 - CAMERA LOCK EDITION
+    - Fix: Nhân vật di chuyển TRƯỚC khi Camera update -> Không bao giờ bị lệch.
+    - UI: Bear Hub + iPhone Home Bar (Giữ nguyên theo yêu cầu).
+]]
+
+-- 1. CHỜ GAME LOAD
+if not game:IsLoaded() then game.Loaded:Wait() end
+
 -- DỊCH VỤ
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
-local Player = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local TweenService = game:GetService("TweenService")
+local Player = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 
--- XÓA GUI CŨ
-if game.CoreGui:FindFirstChild("FixedTopBarMenu") then game.CoreGui.FixedTopBarMenu:Destroy() end
-if Player:WaitForChild("PlayerGui"):FindFirstChild("FixedTopBarMenu") then Player.PlayerGui.FixedTopBarMenu:Destroy() end
+-- CHECK PLAYER GUI
+local PlayerGui = Player:WaitForChild("PlayerGui", 10)
+if not PlayerGui then return end
 
--- TẠO GUI
+-- 2. DỌN DẸP GUI CŨ
+for _, v in pairs(PlayerGui:GetChildren()) do
+    if v.Name == "BearHub_V10" then v:Destroy() end
+end
+for _, v in pairs(game.CoreGui:GetChildren()) do
+    if v.Name == "BearHub_V10" then v:Destroy() end
+end
+
+-- 3. TẠO GUI
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "FixedTopBarMenu"
+ScreenGui.Name = "BearHub_V10"
+ScreenGui.Parent = PlayerGui
 ScreenGui.ResetOnSpawn = false
-pcall(function() ScreenGui.Parent = game.CoreGui end)
-if ScreenGui.Parent == nil then ScreenGui.Parent = Player:WaitForChild("PlayerGui") end
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
--- KHUNG CHÍNH
+-- ====================================================
+-- A. HOME BAR (NÚT BẬT MENU DƯỚI ĐÁY)
+-- ====================================================
+local HomeBarWrapper = Instance.new("TextButton")
+HomeBarWrapper.Name = "HomeBarTrigger"
+HomeBarWrapper.Parent = ScreenGui
+HomeBarWrapper.Size = UDim2.new(0, 200, 0, 40) -- Vùng bấm rộng
+HomeBarWrapper.AnchorPoint = Vector2.new(0.5, 1)
+HomeBarWrapper.Position = UDim2.new(0.5, 0, 1, 0) -- Sát đáy hoàn toàn
+HomeBarWrapper.BackgroundTransparency = 1
+HomeBarWrapper.Text = ""
+
+-- Thanh hiển thị
+local HomeBarVisual = Instance.new("Frame")
+HomeBarVisual.Parent = HomeBarWrapper
+HomeBarVisual.Size = UDim2.new(0, 140, 0, 5) 
+HomeBarVisual.AnchorPoint = Vector2.new(0.5, 0.5)
+HomeBarVisual.Position = UDim2.new(0.5, 0, 0.5, -10) -- Nhích lên chút
+HomeBarVisual.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+HomeBarVisual.BackgroundTransparency = 0.5
+Instance.new("UICorner", HomeBarVisual).CornerRadius = UDim.new(1, 0)
+
+-- ====================================================
+-- B. MENU CHÍNH "BEAR HUB"
+-- ====================================================
 local MainFrame = Instance.new("Frame")
-local HomeBar = Instance.new("TextButton") 
-local SpeedInput = Instance.new("TextBox")
-local ApplyBtn = Instance.new("TextButton")
-local UpBtn = Instance.new("TextButton")   -- Nút bay lên cho Mobile
-local DownBtn = Instance.new("TextButton") -- Nút bay xuống cho Mobile
-
--- 1. THANH NGANG
-HomeBar.Name = "HomeBar"
-HomeBar.Parent = ScreenGui
-HomeBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-HomeBar.BackgroundTransparency = 0.2
-HomeBar.Position = UDim2.new(0, 10, 0, 0)
-HomeBar.Size = UDim2.new(0, 80, 0, 6)
-HomeBar.Text = ""
-HomeBar.AutoButtonColor = false
-Instance.new("UICorner", HomeBar).CornerRadius = UDim.new(1, 0)
-
--- 2. MAIN FRAME (Kéo dài ra một chút để chứa nút Mobile)
 MainFrame.Name = "MainFrame"
-MainFrame.Parent = HomeBar 
-MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-MainFrame.Position = UDim2.new(0, 0, 0, 20) 
-MainFrame.Size = UDim2.new(0, 140, 0, 190) -- Tăng chiều cao
-MainFrame.Visible = true 
-Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 8)
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(18, 18, 18) -- Đen sâu hơn
+MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+MainFrame.Size = UDim2.new(0, 180, 0, 240)
+MainFrame.ClipsDescendants = true
+MainFrame.Visible = false 
+MainFrame.Active = true
+MainFrame.Draggable = true 
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 18)
 
--- LABEL
-local Title = Instance.new("TextLabel", MainFrame)
-Title.Size = UDim2.new(1, 0, 0, 20)
+-- Viền
+local Stroke = Instance.new("UIStroke")
+Stroke.Parent = MainFrame
+Stroke.Color = Color3.fromRGB(255, 255, 255)
+Stroke.Transparency = 0.8
+Stroke.Thickness = 1
+
+-- Header
+local Title = Instance.new("TextLabel")
+Title.Parent = MainFrame
+Title.Text = "Bear Hub"
+Title.Size = UDim2.new(1, 0, 0, 45)
 Title.BackgroundTransparency = 1
-Title.Text = "Bear Hub - MOBILE"
-Title.TextColor3 = Color3.fromRGB(200, 200, 200)
-Title.Font = Enum.Font.GothamBold
-Title.TextSize = 12
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.GothamBlack
+Title.TextSize = 20
+
+-- NÚT FLY
+local ToggleFlyBtn = Instance.new("TextButton")
+ToggleFlyBtn.Parent = MainFrame
+ToggleFlyBtn.Text = "ENABLE FLY"
+ToggleFlyBtn.Size = UDim2.new(0.85, 0, 0, 45)
+ToggleFlyBtn.Position = UDim2.new(0.075, 0, 0.22, 0)
+ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(255, 59, 48) -- Đỏ
+ToggleFlyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleFlyBtn.Font = Enum.Font.GothamBold
+ToggleFlyBtn.TextSize = 14
+Instance.new("UICorner", ToggleFlyBtn).CornerRadius = UDim.new(0, 12)
 
 -- INPUT TỐC ĐỘ
+local SpeedInput = Instance.new("TextBox")
 SpeedInput.Parent = MainFrame
 SpeedInput.PlaceholderText = "Speed"
-SpeedInput.Size = UDim2.new(0.85, 0, 0, 30)
-SpeedInput.Position = UDim2.new(0.075, 0, 0.15, 0)
-SpeedInput.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+SpeedInput.Text = "1"
+SpeedInput.Size = UDim2.new(0.85, 0, 0, 35)
+SpeedInput.Position = UDim2.new(0.075, 0, 0.48, 0)
+SpeedInput.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
 SpeedInput.TextColor3 = Color3.fromRGB(255, 255, 255)
-SpeedInput.Text = "50"
-Instance.new("UICorner", SpeedInput)
+SpeedInput.Font = Enum.Font.Gotham
+Instance.new("UICorner", SpeedInput).CornerRadius = UDim.new(0, 8)
 
--- NÚT APPLY (BẬT/TẮT)
-ApplyBtn.Parent = MainFrame
-ApplyBtn.Text = "ENABLE FLY"
-ApplyBtn.Size = UDim2.new(0.85, 0, 0, 35)
-ApplyBtn.Position = UDim2.new(0.075, 0, 0.35, 0)
-ApplyBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-ApplyBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
-ApplyBtn.Font = Enum.Font.GothamBold
-Instance.new("UICorner", ApplyBtn)
-
--- === NÚT ĐIỀU KHIỂN MOBILE (UP/DOWN) ===
+-- NÚT ĐIỀU KHIỂN
+local UpBtn = Instance.new("TextButton")
 UpBtn.Parent = MainFrame
-UpBtn.Text = "UP (▲)"
-UpBtn.Size = UDim2.new(0.4, 0, 0, 35)
-UpBtn.Position = UDim2.new(0.075, 0, 0.60, 0)
-UpBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+UpBtn.Text = "▲"
+UpBtn.Size = UDim2.new(0.4, 0, 0, 45)
+UpBtn.Position = UDim2.new(0.075, 0, 0.7, 0)
+UpBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
 UpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-UpBtn.Font = Enum.Font.GothamBold
-Instance.new("UICorner", UpBtn)
+Instance.new("UICorner", UpBtn).CornerRadius = UDim.new(0, 10)
 
+local DownBtn = Instance.new("TextButton")
 DownBtn.Parent = MainFrame
-DownBtn.Text = "DOWN (▼)"
-DownBtn.Size = UDim2.new(0.4, 0, 0, 35)
-DownBtn.Position = UDim2.new(0.525, 0, 0.60, 0) -- Nằm bên phải nút Up
-DownBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+DownBtn.Text = "▼"
+DownBtn.Size = UDim2.new(0.4, 0, 0, 45)
+DownBtn.Position = UDim2.new(0.525, 0, 0.7, 0)
+DownBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
 DownBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-DownBtn.Font = Enum.Font.GothamBold
-Instance.new("UICorner", DownBtn)
-
-local GuideLabel = Instance.new("TextLabel", MainFrame)
-GuideLabel.Size = UDim2.new(0.85, 0, 0, 30)
-GuideLabel.Position = UDim2.new(0.075, 0, 0.82, 0)
-GuideLabel.BackgroundTransparency = 1
-GuideLabel.Text = "Mobile: Use Joystick + Buttons"
-GuideLabel.TextColor3 = Color3.fromRGB(150, 150, 150)
-GuideLabel.TextSize = 9
-GuideLabel.Font = Enum.Font.Gotham
+Instance.new("UICorner", DownBtn).CornerRadius = UDim.new(0, 10)
 
 ----------------------------------------------------------------
--- LOGIC MOBILE & PC
+-- C. LOGIC BAY (PRIORITY FIX)
 ----------------------------------------------------------------
 local flying = false
-local speed = 50
-local bg, bv
-local noclipConnection
+local bv, bg
+local keys = {W=false, A=false, S=false, D=false}
+local mobileUp = false
+local mobileDown = false
 
--- Biến kiểm tra nút Mobile
-local isMobileUp = false
-local isMobileDown = false
-
--- Hàm bắt đầu bay
 local function StartFly()
     local char = Player.Character
     if not char then return end
@@ -122,116 +149,149 @@ local function StartFly()
     if not root or not hum then return end
 
     flying = true
+    hum.PlatformStand = true 
     
-    -- BodyGyro (Cân bằng)
-    bg = Instance.new("BodyGyro")
-    bg.P = 9e4
-    bg.maxTorque = Vector3.new(9e9, 9e9, 9e9)
-    bg.CFrame = root.CFrame
-    bg.Parent = root
-
-    -- BodyVelocity (Di chuyển)
+    -- BodyVelocity (Chống rơi)
     bv = Instance.new("BodyVelocity")
     bv.Velocity = Vector3.new(0,0,0)
     bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
     bv.Parent = root
 
-    hum.PlatformStand = true
+    -- BodyGyro (Chống xoay)
+    bg = Instance.new("BodyGyro")
+    bg.P = 9e4
+    bg.maxTorque = Vector3.new(math.huge, math.huge, math.huge)
+    bg.CFrame = root.CFrame
+    bg.Parent = root
 
-    -- VÒNG LẶP DI CHUYỂN
-    task.spawn(function()
-        while flying and char and root and hum and hum.Health > 0 do
-            RunService.Heartbeat:Wait()
-            
-            speed = tonumber(SpeedInput.Text) or 50
-
-            -- 1. DI CHUYỂN NGANG (JOYSTICK + WASD)
-            -- Humanoid.MoveDirection tự động lấy hướng từ Joystick ảo hoặc phím WASD
-            local moveDir = hum.MoveDirection
-            local finalVel = moveDir * speed
-
-            -- 2. DI CHUYỂN DỌC (NÚT BẤM + PHÍM)
-            local yVelocity = 0
-            
-            -- Kiểm tra phím PC
-            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then yVelocity = 1 end
-            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then yVelocity = -1 end
-            
-            -- Kiểm tra nút Mobile
-            if isMobileUp then yVelocity = 1 end
-            if isMobileDown then yVelocity = -1 end
-
-            -- Tổng hợp hướng bay
-            bv.Velocity = Vector3.new(finalVel.X, yVelocity * speed, finalVel.Z)
-            
-            -- Xoay nhân vật theo Camera nếu đang di chuyển
-            if moveDir.Magnitude > 0 then
-                bg.CFrame = CFrame.lookAt(root.Position, root.Position + moveDir)
-            else
-                bg.CFrame = Camera.CFrame
-            end
+    -- === CORE FIX: RENDER PRIORITY ===
+    -- Camera.Value - 1 : Chạy TRƯỚC khi Camera cập nhật
+    -- Đảm bảo khi Camera chụp hình, nhân vật đã ở vị trí mới.
+    RunService:BindToRenderStep("BearHubFlyLoop", Enum.RenderPriority.Camera.Value - 1, function(deltaTime)
+        if not flying or not char or not root then 
+            StopFly()
+            return 
         end
-        StopFly()
-    end)
 
-    -- Noclip (Đi xuyên tường)
-    noclipConnection = RunService.Stepped:Connect(function()
-        if flying and char then
-            for _, part in pairs(char:GetDescendants()) do
-                if part:IsA("BasePart") and part.CanCollide == true then
-                    part.CanCollide = false
-                end
-            end
+        local spd = tonumber(SpeedInput.Text) or 1
+        local moveSpeed = spd * 60 * deltaTime 
+        
+        local camCF = Camera.CFrame
+        local moveVector = Vector3.new(0, 0, 0)
+
+        -- [PC]
+        if keys.W then moveVector = moveVector + camCF.LookVector end
+        if keys.S then moveVector = moveVector - camCF.LookVector end
+        if keys.A then moveVector = moveVector - camCF.RightVector end
+        if keys.D then moveVector = moveVector + camCF.RightVector end
+
+        -- [Mobile]
+        if hum.MoveDirection.Magnitude > 0 then
+            local rel = camCF:VectorToObjectSpace(hum.MoveDirection)
+            moveVector = moveVector + (camCF.LookVector * -rel.Z) 
+            moveVector = moveVector + (camCF.RightVector * rel.X)
         end
+
+        -- [Up/Down]
+        if keys.Up or mobileUp then moveVector = moveVector + Vector3.new(0, 1, 0) end
+        if keys.Down or mobileDown then moveVector = moveVector - Vector3.new(0, 1, 0) end
+
+        -- Cập nhật vị trí
+        root.CFrame = root.CFrame + (moveVector * moveSpeed)
+        
+        -- Khóa hướng nhìn
+        bg.CFrame = CFrame.lookAt(root.Position, root.Position + camCF.LookVector)
+        
+        -- Reset lực
+        bv.Velocity = Vector3.new(0,0,0)
     end)
 end
 
 function StopFly()
     flying = false
-    if bg then bg:Destroy() bg = nil end
+    RunService:UnbindFromRenderStep("BearHubFlyLoop")
+    
     if bv then bv:Destroy() bv = nil end
-    if noclipConnection then noclipConnection:Disconnect() noclipConnection = nil end
+    if bg then bg:Destroy() bg = nil end
     
     local char = Player.Character
     if char then
         local hum = char:FindFirstChild("Humanoid")
-        if hum then 
-            hum.PlatformStand = false 
-            char.HumanoidRootPart.Velocity = Vector3.new(0,0,0)
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if hum then hum.PlatformStand = false end
+        if root then 
+            root.Velocity = Vector3.new(0,0,0)
+            root.RotVelocity = Vector3.new(0,0,0)
         end
     end
 end
 
--- XỬ LÝ SỰ KIỆN NÚT
-HomeBar.MouseButton1Click:Connect(function() MainFrame.Visible = not MainFrame.Visible end)
+-- ====================================================
+-- D. UI EVENTS
+-- ====================================================
 
-ApplyBtn.MouseButton1Click:Connect(function()
+-- Bật/Tắt Menu
+local isMenuOpen = false
+HomeBarWrapper.MouseButton1Click:Connect(function()
+    isMenuOpen = not isMenuOpen
+    MainFrame.Visible = isMenuOpen
+    
+    -- Hiệu ứng thanh Bar
+    TweenService:Create(HomeBarVisual, TweenInfo.new(0.2), {BackgroundTransparency = 0.2}):Play()
+    task.wait(0.2)
+    TweenService:Create(HomeBarVisual, TweenInfo.new(0.2), {BackgroundTransparency = 0.5}):Play()
+end)
+
+ToggleFlyBtn.MouseButton1Click:Connect(function()
     if not flying then
-        ApplyBtn.Text = "DISABLE"
-        ApplyBtn.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
         StartFly()
+        ToggleFlyBtn.Text = "FLYING ON"
+        ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(52, 199, 89) -- Xanh
     else
-        ApplyBtn.Text = "ENABLE FLY"
-        ApplyBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
         StopFly()
+        ToggleFlyBtn.Text = "ENABLE FLY"
+        ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(255, 59, 48) -- Đỏ
     end
 end)
 
--- LOGIC GIỮ NÚT MOBILE (Dùng InputBegan/Ended để biết khi nào giữ/thả)
-UpBtn.MouseButton1Down:Connect(function() isMobileUp = true end)
-UpBtn.MouseButton1Up:Connect(function() isMobileUp = false end)
-UpBtn.MouseLeave:Connect(function() isMobileUp = false end) -- Tránh lỗi khi trượt tay ra ngoài
+-- Mobile Controls
+UpBtn.MouseButton1Down:Connect(function() mobileUp = true end)
+UpBtn.MouseButton1Up:Connect(function() mobileUp = false end)
+UpBtn.MouseLeave:Connect(function() mobileUp = false end)
 
-DownBtn.MouseButton1Down:Connect(function() isMobileDown = true end)
-DownBtn.MouseButton1Up:Connect(function() isMobileDown = false end)
-DownBtn.MouseLeave:Connect(function() isMobileDown = false end)
+DownBtn.MouseButton1Down:Connect(function() mobileDown = true end)
+DownBtn.MouseButton1Up:Connect(function() mobileDown = false end)
+DownBtn.MouseLeave:Connect(function() mobileDown = false end)
 
--- Reset khi chết
-Player.CharacterAdded:Connect(function()
-    flying = false
-    ApplyBtn.Text = "ENABLE FLY"
-    ApplyBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    StopFly()
+-- PC Controls
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if input.KeyCode == Enum.KeyCode.W then keys.W = true end
+    if input.KeyCode == Enum.KeyCode.A then keys.A = true end
+    if input.KeyCode == Enum.KeyCode.S then keys.S = true end
+    if input.KeyCode == Enum.KeyCode.D then keys.D = true end
+    if input.KeyCode == Enum.KeyCode.Space then keys.Up = true end
+    if input.KeyCode == Enum.KeyCode.LeftControl then keys.Down = true end
 end)
 
-print("Bear Hub Fly - Mobile Supported Loaded")
+UserInputService.InputEnded:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.W then keys.W = false end
+    if input.KeyCode == Enum.KeyCode.A then keys.A = false end
+    if input.KeyCode == Enum.KeyCode.S then keys.S = false end
+    if input.KeyCode == Enum.KeyCode.D then keys.D = false end
+    if input.KeyCode == Enum.KeyCode.Space then keys.Up = false end
+    if input.KeyCode == Enum.KeyCode.LeftControl then keys.Down = false end
+end)
+
+Player.CharacterAdded:Connect(function()
+    flying = false
+    StopFly()
+    ToggleFlyBtn.Text = "ENABLE FLY"
+    ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(255, 59, 48)
+end)
+
+game.StarterGui:SetCore("SendNotification", {
+    Title = "Bear Hub V10";
+    Text = "Camera Lock Fixed!";
+    Duration = 3;
+})
