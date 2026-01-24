@@ -1,14 +1,15 @@
 --[[ 
-    BEAR HUB V10.2 - FIX AUTO REBUILD (ANTI-SKILL BREAK)
-    - Fix: Tự động tạo lại lực bay nếu Skill game xóa mất (giúp không bị rớt).
-    - Fix: Khóa trạng thái vật lý để bay mượt hơn.
+    BEAR HUB V10.3 - FIX RUBBERBAND (RESET VỊ TRÍ)
+    - Fix: Thêm NoClip (Đi xuyên tường) để không bị game kéo lại khi bay qua vật cản.
+    - Fix: Tối ưu vòng lặp Stepped để đồng bộ vật lý tốt hơn.
+    - Giữ nguyên tính năng Anti-Skill Break (Chống mất bay khi dùng chiêu).
 ]]
 
 -- 1. THÔNG BÁO KHỞI ĐỘNG
 pcall(function()
     game.StarterGui:SetCore("SendNotification", {
-        Title = "Bear Hub Loading...";
-        Text = "Đang tải bản Fix lỗi bay...";
+        Title = "Bear Hub V10.3";
+        Text = "Đang tải Anti-Reset & Noclip...";
         Duration = 2;
     })
 end)
@@ -140,7 +141,7 @@ DownBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 Instance.new("UICorner", DownBtn).CornerRadius = UDim.new(0, 8)
 
 ----------------------------------------------------------------
--- C. LOGIC BAY (ANTI-SKILL BREAK & AUTO REBUILD)
+-- C. LOGIC BAY (ANTI-RESET & NOCLIP)
 ----------------------------------------------------------------
 local flying = false
 local bv, bg
@@ -148,31 +149,39 @@ local keys = {W=false, A=false, S=false, D=false, Up=false, Down=false}
 local mobileUp = false
 local mobileDown = false
 
+-- Hàm tắt chế độ bay và dọn dẹp
 local function StopFly()
     flying = false
     RunService:UnbindFromRenderStep("BearHubFlyLoop")
+    RunService:UnbindFromRenderStep("BearHubNoclipLoop") -- Hủy Noclip
     
-    -- Xóa BodyVelocity/Gyro
     local char = Player.Character
     if char then
         local root = char:FindFirstChild("HumanoidRootPart")
         if root then
+            -- Xóa lực bay
             for _, v in pairs(root:GetChildren()) do
                 if v.Name == "BearHubVelocity" or v.Name == "BearHubGyro" then
                     v:Destroy()
                 end
             end
+            -- Reset vật lý để nhân vật rơi xuống bình thường
+            root.Velocity = Vector3.new(0,0,0) 
+            root.RotVelocity = Vector3.new(0,0,0) 
         end
         
         local hum = char:FindFirstChild("Humanoid")
         if hum then 
             hum.PlatformStand = false 
             hum.Sit = false 
-            hum:ChangeState(Enum.HumanoidStateType.GettingUp) -- Reset trạng thái
+            hum:ChangeState(Enum.HumanoidStateType.GettingUp)
         end
-        if root then 
-            root.Velocity = Vector3.new(0,0,0) 
-            root.RotVelocity = Vector3.new(0,0,0) 
+        
+        -- Bật lại va chạm cho nhân vật
+        for _, part in pairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = true
+            end
         end
     end
 end
@@ -186,7 +195,7 @@ local function StartFly()
 
     flying = true
     
-    -- Hàm con: Tạo lại lực bay nếu bị mất
+    -- [HÀM PHỤ] Tạo lực bay
     local function createBodyMovers()
         if not root:FindFirstChild("BearHubVelocity") then
             bv = Instance.new("BodyVelocity")
@@ -212,18 +221,30 @@ local function StartFly()
 
     createBodyMovers()
 
+    -- [FIX MỚI] NOCLIP LOOP (Chạy trên Stepped để xuyên tường mượt hơn)
+    RunService:BindToRenderStep("BearHubNoclipLoop", Enum.RenderPriority.Camera.Value, function()
+        if flying and char then
+            for _, child in pairs(char:GetDescendants()) do
+                if child:IsA("BasePart") and child.CanCollide == true then
+                    child.CanCollide = false -- Tắt va chạm liên tục
+                end
+            end
+        end
+    end)
+
+    -- MAIN FLY LOOP
     RunService:BindToRenderStep("BearHubFlyLoop", Enum.RenderPriority.Camera.Value - 1, function(deltaTime)
         if not flying or not char or not root or not hum then 
             StopFly()
             return 
         end
 
-        -- [FIX QUAN TRỌNG] Tự động tạo lại nếu skill xóa mất
+        -- Auto Rebuild (Chống Skill Break)
         if not root:FindFirstChild("BearHubVelocity") or not root:FindFirstChild("BearHubGyro") then
             createBodyMovers()
         end
 
-        -- [FIX TRẠNG THÁI] Khóa Physics để không bị animation chi phối
+        -- Khóa trạng thái vật lý
         hum.PlatformStand = true 
         hum.Sit = false 
         hum:ChangeState(Enum.HumanoidStateType.Physics)
@@ -235,12 +256,13 @@ local function StartFly()
         local camCF = Camera.CFrame
         local moveVector = Vector3.new(0, 0, 0)
 
+        -- Input Check
         if keys.W then moveVector = moveVector + camCF.LookVector end
         if keys.S then moveVector = moveVector - camCF.LookVector end
         if keys.A then moveVector = moveVector - camCF.RightVector end
         if keys.D then moveVector = moveVector + camCF.RightVector end
 
-        -- Logic bay theo hướng camera
+        -- Logic bay theo camera
         if hum.MoveDirection.Magnitude > 0 then
             local rel = camCF:VectorToObjectSpace(hum.MoveDirection)
             moveVector = moveVector + (camCF.LookVector * -rel.Z) 
@@ -250,22 +272,25 @@ local function StartFly()
         if keys.Up or mobileUp then moveVector = moveVector + Vector3.new(0, 1, 0) end
         if keys.Down or mobileDown then moveVector = moveVector - Vector3.new(0, 1, 0) end
 
+        -- Di chuyển CFrame
         if moveVector.Magnitude > 0 then
             root.CFrame = root.CFrame + (moveVector * moveSpeed)
         end
 
-        -- Cập nhật hướng nhìn và reset vận tốc rơi
+        -- Giữ hướng nhìn
         if bg then 
             bg.CFrame = CFrame.lookAt(root.Position, root.Position + camCF.LookVector)
         end
+        
+        -- [FIX RESET] Đặt Velocity cực nhỏ thay vì 0 hoàn toàn để tránh Server nghi ngờ
         if bv then 
-            bv.Velocity = Vector3.new(0,0,0) -- Giữ nhân vật lơ lửng
+            bv.Velocity = Vector3.new(0, 0.1, 0) 
         end
     end)
 end
 
 -- ====================================================
--- D. EVENTS (SỰ KIỆN NÚT BẤM)
+-- D. EVENTS (INPUTS)
 -- ====================================================
 local isMenuOpen = false
 HomeBarWrapper.MouseButton1Click:Connect(function()
@@ -319,6 +344,7 @@ end)
 
 Player.CharacterAdded:Connect(function()
     flying = false
+    StopFly() -- Đảm bảo reset sạch sẽ khi chết
     ToggleFlyBtn.Text = "ENABLE FLY"
     ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(255, 59, 48)
 end)
@@ -326,6 +352,6 @@ end)
 -- THÔNG BÁO HOÀN TẤT
 game.StarterGui:SetCore("SendNotification", {
     Title = "Bear Hub";
-    Text = "Đã Tải Xong ";
+    Text = "Đã Fix Lỗi ";
     Duration = 5;
 })
