@@ -1,14 +1,14 @@
 --[[ 
-    BEAR HUB V10.1 - FIX HIỂN THỊ (NO TIMEOUT)
-    - Fix lỗi script tự tắt nếu máy load chậm.
-    - Fix lỗi dùng skill bị mất bay (Anti-Skill Break).
+    BEAR HUB V10.2 - FIX AUTO REBUILD (ANTI-SKILL BREAK)
+    - Fix: Tự động tạo lại lực bay nếu Skill game xóa mất (giúp không bị rớt).
+    - Fix: Khóa trạng thái vật lý để bay mượt hơn.
 ]]
 
--- 1. THÔNG BÁO KHỞI ĐỘNG (Để biết script đã chạy)
+-- 1. THÔNG BÁO KHỞI ĐỘNG
 pcall(function()
     game.StarterGui:SetCore("SendNotification", {
         Title = "Bear Hub Loading...";
-        Text = "Vui lòng đợi 1 chút...";
+        Text = "Đang tải bản Fix lỗi bay...";
         Duration = 2;
     })
 end)
@@ -23,11 +23,10 @@ local TweenService = game:GetService("TweenService")
 local Player = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
 
--- 2. TÌM PLAYER GUI (FIX LỖI KHÔNG HIỆN)
--- Bỏ số 10 để script chờ mãi mãi cho đến khi thấy GUI
+-- 2. TÌM PLAYER GUI
 local PlayerGui = Player:WaitForChild("PlayerGui") 
 
--- DỌN DẸP GUI CŨ (Chống trùng lặp)
+-- DỌN DẸP GUI CŨ
 for _, v in pairs(PlayerGui:GetChildren()) do
     if v.Name == "BearHub" then v:Destroy() end
 end
@@ -44,19 +43,17 @@ ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.IgnoreGuiInset = true 
 
 -- ====================================================
--- A. HOME BAR (NÚT MỞ MENU - TRÊN CÙNG MÀN HÌNH)
+-- A. HOME BAR (NÚT MỞ MENU)
 -- ====================================================
 local HomeBarWrapper = Instance.new("TextButton")
 HomeBarWrapper.Name = "HomeBarTrigger"
 HomeBarWrapper.Parent = ScreenGui
 HomeBarWrapper.Size = UDim2.new(0, 200, 0, 40) 
 HomeBarWrapper.AnchorPoint = Vector2.new(0.5, 0)
--- Đặt vị trí lệch trái một chút để dễ bấm
 HomeBarWrapper.Position = UDim2.new(0.3, 0, 0, 0) 
 HomeBarWrapper.BackgroundTransparency = 1
 HomeBarWrapper.Text = ""
 
--- Thanh hiển thị (Màu trắng sáng hơn để dễ thấy)
 local HomeBarVisual = Instance.new("Frame")
 HomeBarVisual.Parent = HomeBarWrapper
 HomeBarVisual.Size = UDim2.new(0, 120, 0, 6) 
@@ -65,7 +62,7 @@ HomeBarVisual.Position = UDim2.new(0.5, 0, 0, 5)
 HomeBarVisual.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 HomeBarVisual.BorderColor3 = Color3.fromRGB(0,0,0)
 HomeBarVisual.BorderSizePixel = 1
-HomeBarVisual.BackgroundTransparency = 0.2 -- Rõ hơn
+HomeBarVisual.BackgroundTransparency = 0.5 
 Instance.new("UICorner", HomeBarVisual).CornerRadius = UDim.new(1, 0)
 
 -- ====================================================
@@ -143,13 +140,42 @@ DownBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 Instance.new("UICorner", DownBtn).CornerRadius = UDim.new(0, 8)
 
 ----------------------------------------------------------------
--- C. LOGIC BAY (ANTI-SKILL BREAK)
+-- C. LOGIC BAY (ANTI-SKILL BREAK & AUTO REBUILD)
 ----------------------------------------------------------------
 local flying = false
 local bv, bg
-local keys = {W=false, A=false, S=false, D=false}
+local keys = {W=false, A=false, S=false, D=false, Up=false, Down=false}
 local mobileUp = false
 local mobileDown = false
+
+local function StopFly()
+    flying = false
+    RunService:UnbindFromRenderStep("BearHubFlyLoop")
+    
+    -- Xóa BodyVelocity/Gyro
+    local char = Player.Character
+    if char then
+        local root = char:FindFirstChild("HumanoidRootPart")
+        if root then
+            for _, v in pairs(root:GetChildren()) do
+                if v.Name == "BearHubVelocity" or v.Name == "BearHubGyro" then
+                    v:Destroy()
+                end
+            end
+        end
+        
+        local hum = char:FindFirstChild("Humanoid")
+        if hum then 
+            hum.PlatformStand = false 
+            hum.Sit = false 
+            hum:ChangeState(Enum.HumanoidStateType.GettingUp) -- Reset trạng thái
+        end
+        if root then 
+            root.Velocity = Vector3.new(0,0,0) 
+            root.RotVelocity = Vector3.new(0,0,0) 
+        end
+    end
+end
 
 local function StartFly()
     local char = Player.Character
@@ -160,28 +186,48 @@ local function StartFly()
 
     flying = true
     
-    bv = Instance.new("BodyVelocity")
-    bv.Velocity = Vector3.new(0,0,0)
-    bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
-    bv.Parent = root
+    -- Hàm con: Tạo lại lực bay nếu bị mất
+    local function createBodyMovers()
+        if not root:FindFirstChild("BearHubVelocity") then
+            bv = Instance.new("BodyVelocity")
+            bv.Name = "BearHubVelocity"
+            bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            bv.Velocity = Vector3.new(0,0,0)
+            bv.Parent = root
+        else
+            bv = root:FindFirstChild("BearHubVelocity")
+        end
+        
+        if not root:FindFirstChild("BearHubGyro") then
+            bg = Instance.new("BodyGyro")
+            bg.Name = "BearHubGyro"
+            bg.P = 9e4
+            bg.maxTorque = Vector3.new(math.huge, math.huge, math.huge)
+            bg.CFrame = root.CFrame
+            bg.Parent = root
+        else
+            bg = root:FindFirstChild("BearHubGyro")
+        end
+    end
 
-    bg = Instance.new("BodyGyro")
-    bg.P = 9e4
-    bg.maxTorque = Vector3.new(math.huge, math.huge, math.huge)
-    bg.CFrame = root.CFrame
-    bg.Parent = root
+    createBodyMovers()
 
     RunService:BindToRenderStep("BearHubFlyLoop", Enum.RenderPriority.Camera.Value - 1, function(deltaTime)
-        if not flying or not char or not root then 
+        if not flying or not char or not root or not hum then 
             StopFly()
             return 
         end
 
-        -- [FIX] Ép trạng thái để không bị rớt khi dùng skill
-        if hum then
-            hum.PlatformStand = true 
-            hum.Sit = false 
+        -- [FIX QUAN TRỌNG] Tự động tạo lại nếu skill xóa mất
+        if not root:FindFirstChild("BearHubVelocity") or not root:FindFirstChild("BearHubGyro") then
+            createBodyMovers()
         end
+
+        -- [FIX TRẠNG THÁI] Khóa Physics để không bị animation chi phối
+        hum.PlatformStand = true 
+        hum.Sit = false 
+        hum:ChangeState(Enum.HumanoidStateType.Physics)
+
         if root.Anchored then root.Anchored = false end 
 
         local spd = tonumber(SpeedInput.Text) or 1
@@ -194,6 +240,7 @@ local function StartFly()
         if keys.A then moveVector = moveVector - camCF.RightVector end
         if keys.D then moveVector = moveVector + camCF.RightVector end
 
+        -- Logic bay theo hướng camera
         if hum.MoveDirection.Magnitude > 0 then
             local rel = camCF:VectorToObjectSpace(hum.MoveDirection)
             moveVector = moveVector + (camCF.LookVector * -rel.Z) 
@@ -203,28 +250,22 @@ local function StartFly()
         if keys.Up or mobileUp then moveVector = moveVector + Vector3.new(0, 1, 0) end
         if keys.Down or mobileDown then moveVector = moveVector - Vector3.new(0, 1, 0) end
 
-        root.CFrame = root.CFrame + (moveVector * moveSpeed)
-        bg.CFrame = CFrame.lookAt(root.Position, root.Position + camCF.LookVector)
-        bv.Velocity = Vector3.new(0,0,0)
+        if moveVector.Magnitude > 0 then
+            root.CFrame = root.CFrame + (moveVector * moveSpeed)
+        end
+
+        -- Cập nhật hướng nhìn và reset vận tốc rơi
+        if bg then 
+            bg.CFrame = CFrame.lookAt(root.Position, root.Position + camCF.LookVector)
+        end
+        if bv then 
+            bv.Velocity = Vector3.new(0,0,0) -- Giữ nhân vật lơ lửng
+        end
     end)
 end
 
-function StopFly()
-    flying = false
-    RunService:UnbindFromRenderStep("BearHubFlyLoop")
-    if bv then bv:Destroy() bv = nil end
-    if bg then bg:Destroy() bg = nil end
-    local char = Player.Character
-    if char then
-        local hum = char:FindFirstChild("Humanoid")
-        local root = char:FindFirstChild("HumanoidRootPart")
-        if hum then hum.PlatformStand = false hum.Sit = false end
-        if root then root.Velocity = Vector3.new(0,0,0) root.RotVelocity = Vector3.new(0,0,0) end
-    end
-end
-
 -- ====================================================
--- D. EVENTS
+-- D. EVENTS (SỰ KIỆN NÚT BẤM)
 -- ====================================================
 local isMenuOpen = false
 HomeBarWrapper.MouseButton1Click:Connect(function()
@@ -247,14 +288,16 @@ ToggleFlyBtn.MouseButton1Click:Connect(function()
     end
 end)
 
--- Controls
+-- Controls Mobile
 UpBtn.MouseButton1Down:Connect(function() mobileUp = true end)
 UpBtn.MouseButton1Up:Connect(function() mobileUp = false end)
 UpBtn.MouseLeave:Connect(function() mobileUp = false end)
+
 DownBtn.MouseButton1Down:Connect(function() mobileDown = true end)
 DownBtn.MouseButton1Up:Connect(function() mobileDown = false end)
 DownBtn.MouseLeave:Connect(function() mobileDown = false end)
 
+-- Controls PC
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == Enum.KeyCode.W then keys.W = true end
@@ -264,6 +307,7 @@ UserInputService.InputBegan:Connect(function(input, gp)
     if input.KeyCode == Enum.KeyCode.Space then keys.Up = true end
     if input.KeyCode == Enum.KeyCode.LeftControl then keys.Down = true end
 end)
+
 UserInputService.InputEnded:Connect(function(input)
     if input.KeyCode == Enum.KeyCode.W then keys.W = false end
     if input.KeyCode == Enum.KeyCode.A then keys.A = false end
@@ -275,7 +319,6 @@ end)
 
 Player.CharacterAdded:Connect(function()
     flying = false
-    StopFly()
     ToggleFlyBtn.Text = "ENABLE FLY"
     ToggleFlyBtn.BackgroundColor3 = Color3.fromRGB(255, 59, 48)
 end)
@@ -283,6 +326,6 @@ end)
 -- THÔNG BÁO HOÀN TẤT
 game.StarterGui:SetCore("SendNotification", {
     Title = "Bear Hub";
-    Text = "Đã Tải Xong";
+    Text = "Đã Tải Xong ";
     Duration = 5;
 })
