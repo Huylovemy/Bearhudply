@@ -37,7 +37,7 @@ end
 
 -- 3. TẠO GUI
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "BearHub_V10_Fix"
+ScreenGui.Name = "BearHub"
 ScreenGui.Parent = PlayerGui
 ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -92,7 +92,7 @@ Stroke.Thickness = 1
 
 local Title = Instance.new("TextLabel")
 Title.Parent = MainFrame
-Title.Text = "Bear Hub Fix"
+Title.Text = "Bear Hub"
 Title.Size = UDim2.new(1, 0, 0, 40)
 Title.BackgroundTransparency = 1
 Title.TextColor3 = Color3.fromRGB(255, 255, 255)
